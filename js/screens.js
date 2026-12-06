@@ -156,7 +156,7 @@
       title: "Додати їжу",
       body: `<div class="field"><span class="lbl">Прийом їжі</span><div class="chips" role="group">${Object.entries(NT.MEALS).map(([k, v]) => `<button type="button" class="chip" aria-pressed="${s.addType === k}" data-act="addType" data-type="${k}">${v}</button>`).join("")}</div></div>
       <div class="tiles">
-        <button type="button" class="tile" data-act="capture" data-tab="photo"><span class="e"></span><b>Фото страви</b><span class="tiny muted">Розпізнавання (демо)</span></button>
+        <button type="button" class="tile" data-act="capture" data-tab="photo"><span class="e"></span><b>Фото страви</b><span class="tiny muted">Розпізнавання (демо, рідко)</span></button>
         <button type="button" class="tile" data-act="capture" data-tab="voice"><span class="e"></span><b>Голосом</b><span class="tiny muted">Продиктуйте, що з’їли</span></button>
         <button type="button" class="tile" data-act="capture" data-tab="text"><span class="e"></span><b>Текстом</b><span class="tiny muted">«2 яйця і тост 50 г»</span></button>
         <button type="button" class="tile" data-act="catalog"><span class="e"></span><b>Каталог</b><span class="tiny muted">${NT.FOODS.length}+ продуктів</span></button>
@@ -179,7 +179,7 @@
           ${photo ? `<img src="${photo.url}" alt="Ваше фото страви" style="width:100%;max-height:200px;object-fit:cover;border-radius:12px"><div class="tiny muted">${esc(photo.name)} · ${Math.round(photo.size / 1024)} КБ</div>` : ""}
           <div class="field ${fe("cap", "sample") ? "bad" : ""}"><label for="cap-sample">або оберіть зразок страви (демо без камери)</label><select id="cap-sample" name="sample" data-act="sample"><option value="">— не обрано —</option>${NT.DISHES.map((x) => `<option value="${x.id}" ${s.sample === x.id ? "selected" : ""}>${x.e} ${esc(x.n)}</option>`).join("")}</select><div class="error" role="alert">${esc(fe("cap", "sample"))}</div></div>
           <div class="field"><label for="hintText">Підказка (необов’язково)</label><div class="row"><textarea id="hintText" style="min-height:60px" placeholder="Напр.: куряче філе 150 г, без соусу">${esc(s.form.hint || "")}</textarea>${mic("hintText")}</div></div></div>
-        <p class="tiny muted">Демо: у прототипі впізнавання фото імітоване — результат завжди можна виправити на наступному кроці.</p>`
+        <p class="tiny muted">Демо: у прототипі розпізнавання фото імітоване і впізнає лише прості страви — найчастіше потрібно обрати продукти в каталозі.</p>`
       : tab === "voice"
         ? `<div class="card stack center"><button type="button" class="iconbtn mic bigmic" data-act="mic" data-for="voiceText" aria-label="Почати диктування"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><p class="small muted" id="micHint">${NT.dictation.supported() ? "Натисніть і розкажіть, що ви з’їли. Наприклад: «на обід гречка з куркою і салат»." : "Диктування в цьому браузері недоступне — введіть текст нижче."}</p>
           <div class="field ${fe("cap", "text") ? "bad" : ""}" style="text-align:left"><label for="voiceText">Розпізнаний текст (можна редагувати)</label><textarea id="voiceText" placeholder="Тут з’явиться ваш голос…">${esc(s.form.voice || "")}</textarea><div class="error" role="alert">${esc(fe("cap", "text"))}</div></div></div>`
@@ -245,6 +245,7 @@
     nomatch: { e: "?", t: "Не вдалося впізнати страву", d: "Ми не знайшли в описі відомих продуктів. Спробуйте описати інакше або виберіть вручну." },
     lowconf: { e: "?", t: "Не впевнені у результаті", d: "Розпізнавання вдалося лише частково. Перевірте припущення або уточніть текстом." },
     service: { e: "!", t: "Сервіс розпізнавання не відповів", d: "Таке буває. Ваш запис не втрачено — спробуйте ще раз або додайте вручну." },
+    photo: { e: "?", t: "Фото не розпізнано", d: "Не вдалося впізнати страву на знімку. Оберіть продукти або готову страву в каталозі — це займе кілька секунд." },
     offline: { e: "!", t: "Немає підключення до інтернету", d: "Розпізнавання фото потребує мережі. Описати страву текстом або обрати з каталогу можна й без неї." },
   };
   SCREEN.problem = () => {
@@ -254,6 +255,7 @@
       title: "Щось пішло не так",
       body: `<div class="hero" aria-hidden="true">${P.e}</div><h2 class="h2 center">${P.t}</h2><p class="muted center">${P.d}</p>
       ${kind === "lowconf" && guess ? `<div class="card"><span class="lbl">Наше припущення (${guess.conf}%)</span>${guess.items.map(itemRow).join("")}${guess.unknown.length ? `<p class="small muted">Не впізнано: ${guess.unknown.map(esc).join(", ")}</p>` : ""}${btn("acceptGuess", "Прийняти й перевірити", "primary block")}</div>` : ""}
+      ${kind === "photo" ? btn("catalog", "Обрати в каталозі", "primary block") + btn("back", "Зробити інше фото", "block") : ""}
       ${kind === "service" || kind === "offline" ? btn("retry", "Спробувати ще раз", "primary block") : ""}
       <div class="card stack"><label class="lbl" for="probText">Опишіть словами</label><div class="row" style="align-items:flex-start"><textarea id="probText" style="min-height:64px" placeholder="Напр.: омлет із сиром і тост">${esc(s.form.prob || "")}</textarea>${mic("probText")}</div>${btn("probText", "Розпізнати текст", "block")}</div>
       <div class="card stack"><div class="field"><label for="probDish">Або оберіть готову страву</label><select id="probDish" data-act="probDish"><option value="">— обрати —</option>${NT.DISHES.map((x) => `<option value="${x.id}">${x.e} ${esc(x.n)}</option>`).join("")}</select></div>${btn("catalog", "Шукати в каталозі продуктів", "block")}</div>`,

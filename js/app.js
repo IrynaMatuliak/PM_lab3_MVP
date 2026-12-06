@@ -133,6 +133,7 @@
         <div id="exportBox"></div>${U.btn("clearDiary", S.confirmDel ? "Так, очистити весь щоденник" : "Очистити щоденник", S.confirmDel ? "danger block" : "block")}</section>
       <section class="card stack"><h3 class="h2">Тестовий режим</h3><p class="small muted">Для юзабіліті-тесту (Think-Aloud) та перевірки крайніх випадків.</p>
         <label class="switch"><span>Імітувати збій розпізнавання фото</span><input type="checkbox" data-act="simFail" ${st.simulateFail ? "checked" : ""}></label>
+        <label class="switch"><span>Завжди розпізнавати фото (демо)</span><input type="checkbox" data-act="photoAlways" ${st.photoAlways ? "checked" : ""}></label>
         <div class="small">Екранів: <b>${m.screens}</b> · кліків: <b>${m.clicks}</b> · промахів: <b>${m.misclicks}</b> · правок: <b>${m.corrections}</b> · помилок форм: <b>${m.errors}</b></div>
         <div class="row wrap">${U.btn("showMetrics", "Показати метрики", "sm")}${U.btn("resetMetrics", "Скинути", "sm")}</div><div id="metricsBox"></div>
         <details><summary class="small">Карта обов’язкових екранів (таблиця 3.7)</summary><div class="stack" style="margin-top:8px">${REQ.map(([n, id]) => `<button type="button" class="btn sm" data-act="jump" data-to="${id}">${n} → ${id}</button>`).join("")}</div></details></section>
@@ -151,6 +152,11 @@
 
   const val = (id) => ($(id) ? $(id).value : "");
   function problem(kind, extra) { S.problemKind = kind; NT.metrics.log("error", { kind }); if (extra) Object.assign(S, extra); go("problem"); }
+  function photoRecognized(run) {
+    if (run.hint && run.hint.trim() && NT.parseMeal(run.hint, S.d.custom).items.length) return true;
+    const seed = (run.size || 0) * 7 + String(run.name || run.sample || "").length * 13 + String(run.sample || "").length * 5;
+    return seed % 7 === 0;
+  }
   function startRun(run) {
     S.lastRun = run;
     if (run.tab === "photo" && !navigator.onLine) return problem("offline");
@@ -158,6 +164,7 @@
     setTimeout(() => {
       S.busy = false;
       if (run.tab === "photo" && S.d.settings.simulateFail) return problem("service");
+      if (run.tab === "photo" && !S.d.settings.photoAlways && !photoRecognized(run)) return problem("photo");
       finishRun(run);
     }, 900);
   }
@@ -296,6 +303,7 @@
     theme: (el) => { S.d.settings.theme = el.value; applyTheme(el.value); store.set("nt4.theme", el.value); save(); },
     waterGoal: (el) => { const v = Number(el.value); if (!(v >= 500 && v <= 5000)) { el.value = S.d.settings.waterGoal; return toast("Ціль по воді: від 500 до 5000 мл"); } S.d.settings.waterGoal = v; save(); },
     remind: (el) => { S.d.settings.reminders = el.checked; save(); render(); }, remindAt: (el) => { S.d.settings.remindAt = el.value; save(); },
+    photoAlways: (el) => { S.d.settings.photoAlways = el.checked; save(); toast(el.checked ? "Демо: фото розпізнається завжди" : "Фото розпізнається рідко — частіше потрібен каталог"); },
     simFail: (el) => { S.d.settings.simulateFail = el.checked; save(); toast(el.checked ? "Режим збою ввімкнено: фото не розпізнається" : "Режим збою вимкнено"); },
     exportData: async () => {
       const data = JSON.stringify({ exportedAt: new Date().toISOString(), user: S.user, name: S.d.name, profile: S.d.profile, targets: S.d.targets, days: S.d.days, weights: S.d.weights, favorites: S.d.favorites, customFoods: S.d.custom }, null, 2);
